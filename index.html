@@ -1,0 +1,1094 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+  <meta charset="UTF-8">
+  <title>Do 0 ao Infinito</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#1f2937">
+  <link rel="manifest" href="./manifest.json">
+  <style>
+    body{font-family:Arial, sans-serif;background:#f4f6f8;margin:0}
+    a{color:#4f46e5;text-decoration:none}
+    footer{text-align:center;font-size:14px;padding:10px}
+    button,input,textarea{padding:14px;font-size:18px;border-radius:8px}
+    textarea{font-family:Arial, sans-serif}
+
+    header{background:#1f2937;color:#fff;padding:15px;display:flex;justify-content:space-between;align-items:center;}
+    .header-logo{font-size:24px;font-weight:bold;display:flex;align-items:center;}
+    .header-logo span{margin-right:10px}
+    .header-dev{font-size:14px;text-align:right;}
+    .header-dev a{color:#9ca3af;text-decoration:underline;}
+
+    main{max-width:800px;margin:auto;padding:20px;background:#fff;min-height:80vh}
+
+    .question{
+      text-align:center;
+      font-size:32px;
+      margin:20px 0 10px 0;
+      padding:10px;
+      background:#f0f4f8;
+      border-radius:8px;
+      font-weight:bold;
+    }
+
+    .panel{
+      background:#eef2ff;
+      padding:12px;
+      border-radius:8px;
+      margin-bottom:15px;
+      line-height:1.4;
+      font-size:14px;
+    }
+
+    .status-line{display:flex;justify-content:space-between;font-weight:bold;margin-bottom:5px;}
+    .status-line span{flex-grow:1;text-align:center;}
+    .status-line span:first-child{text-align:left;}
+    .status-line span:last-child{text-align:right;}
+
+    .bar-container{display:flex;gap:10px;margin-bottom:10px;}
+    .bar-item{flex-grow:1;}
+    .bar{height:8px;background:#ddd;border-radius:8px;overflow:hidden;margin:3px 0;}
+    .bar-fill{height:100%;background:#4f46e5;transition:width 0.5s ease;}
+    .risc-bar-fill{height:100%;background:#10b981;transition:width 0.5s ease;}
+    .risc-bar-fill.high-risk{background:#ef4444;}
+
+    .options button{margin:8px 0;cursor:pointer;width:100%;box-sizing:border-box;font-weight:bold;}
+    .action-buttons{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;margin-top:15px;}
+    .action-buttons button{flex:1 1 48%;display:inline-block;margin:0;font-size:16px;padding:10px;}
+    .exit-button{margin-top:10px;background:#ef4444;color:white;}
+    .feedback{min-height:28px;font-size:18px;margin-top:10px;text-align:center;}
+
+    table{width:100%;border-collapse:collapse;}
+    th,td{border-bottom:1px solid #e5e7eb;padding:10px;text-align:left;font-size:14px;}
+
+    .frac{display:inline-block;vertical-align:middle;text-align:center;line-height:1;margin:0 2px;}
+    .frac .top{display:block;padding:0 2px;font-size:0.95em;}
+    .frac .bottom{display:block;border-top:2px solid currentColor;padding:2px 2px 0 2px;font-size:0.95em;}
+
+    .subnav{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 0 0;}
+    .subnav button{padding:10px;font-size:14px;background:#f3f4f6;border:1px solid #e5e7eb}
+    .subnav button.primary{background:#4f46e5;color:#fff;border-color:#4f46e5}
+    .note{font-size:13px;color:#374151}
+    .card{background:#f8fafc;border:1px solid #e5e7eb;border-radius:8px;padding:12px;margin:10px 0}
+  </style>
+</head>
+
+<body>
+<header>
+  <div class="header-logo">
+    <span style="font-size:30px;">♾️</span>
+    Do 0 ao Infinito
+  </div>
+  <div class="header-dev">
+    Desenvolvido por:<br>
+    <a href="https://www.linkedin.com/in/orafaelhaddad/" target="_blank" rel="noopener">Prof. Rafael Haddad</a>
+  </div>
+</header>
+
+<main id="app"></main>
+
+<footer>© 2025 Do 0 ao Infinito</footer>
+
+<script>
+(function(){
+'use strict';
+
+  var storage = {
+    get: function(key){ try { return window.localStorage.getItem(key); } catch(e){ return null; } },
+    set: function(key, val){ try { window.localStorage.setItem(key, val); return true; } catch(e){ return false; } }
+  };
+
+  function escapeHtml(s){
+    s = String(s);
+    return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+            .replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+  }
+
+  function renderMathInline(text){
+    var s = escapeHtml(String(text));
+    s = s.replace(/(\d+)\s*\/\s*(\d+)/g, function(_, a, b){
+      return '<span class="frac" aria-label="'+a+' sobre '+b+'"><span class="top">'+a+'</span><span class="bottom">'+b+'</span></span>';
+    });
+    return s;
+  }
+
+  function sanitizeName(name){
+    name = String(name || '').trim();
+    name = name.replace(/[^\w\u00C0-\u017F \-]/g,'');
+    name = name.replace(/\s+/g,' ').trim();
+    if(!name) return '';
+    if(name.length>30) name = name.slice(0,30);
+    return name;
+  }
+
+  function rand(a,b){ return Math.floor(Math.random()*(b-a+1))+a; }
+  function avg(arr){ if(!arr||!arr.length) return 0; var s=0; for(var i=0;i<arr.length;i++) s+=arr[i]; return Math.round(s/arr.length); }
+  function median(arr){ if(!arr||!arr.length) return 0; var a=arr.slice().sort(function(x,y){return x-y}); var m=Math.floor(a.length/2); return (a.length%2)?a[m]:Math.round((a[m-1]+a[m])/2); }
+  function formatFluidez(media){ return media>0 ? (media+'s') : 'N/A'; }
+  function shuffle(arr){ var a=arr.slice(); for(var i=a.length-1;i>0;i--){ var j=Math.floor(Math.random()*(i+1)); var t=a[i]; a[i]=a[j]; a[j]=t; } return a; }
+  function uniqByKey(arr, keyFn){ var out=[], seen={}; for(var i=0;i<arr.length;i++){ var k=String(keyFn(arr[i])); if(!seen[k]){ seen[k]=1; out.push(arr[i]); } } return out; }
+  function nowISO(){ var d=new Date(); function p(n){return (n<10?'0':'')+n;} return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+' '+p(d.getHours())+':'+p(d.getMinutes()); }
+  function clamp(x, lo, hi){ return x<lo?lo:(x>hi?hi:x); }
+
+  var STAGES=["Sentido de Número: Maior/Menor", "Sentido de Número: Comparação (Distância)", "Sentido de Número: Decomposição", "Sentido de Número: Reversibilidade Aditiva", "Multiplicativo: Dobro & Proporção", "Fluência Aditiva: Automatização", "Multiplicação: Grupos Iguais", "Fluência Multiplicativa: Padrões", "Divisão: Partilha & Resto", "Divisão: Fator Desconhecido", "Relações: Correspondência", "Regras: Padrões & Indução", "Raciocínio Ponderado: Razões", "Álgebra Invisível: Desconhecido", "Álgebra: Balança & Distributiva", "Frações: Ideia (Parte–Todo)", "Frações: Equivalência (Visual)", "Frações: Soma/Subtração (Denom. Iguais)", "Frações: Multiplicação (de)", "Frações: Operações (MMC/Divisão)", "Porcentagem: Parte do Todo", "Expoentes: Multiplicação Repetida", "Expoentes: Regras Básicas", "Raízes: Operação Inversa", "Irracionais: Raízes & Aproximações", "Conjuntos Numéricos: Classificação", "Inequações: Comparações com x"];
+
+  var CONCEPTS=[
+    "Identificação de Maior/Menor (Grandeza)","Distância e Comparação ao Ponto Fixo (10)","Subtração por Complemento (Decomposição)",
+    "Reversibilidade Aditiva e Subtrativa","Multiplicação por Dobro e Proporção","Fluidez na Adição (Automatização)",
+    "Conceito de Multiplicação como Grupos Iguais","Fluidez na Multiplicação (Automatização)","Conceito de Divisão com Resto (Distribuição)",
+    "Reversibilidade Multiplicativa (Fator Desconhecido)","Relação Causal e Correspondência Biunívoca","Descoberta da Regra Matemática (Função Simples)",
+    "Comparação de Razões (Probabilidade e Custo)","Introdução à Álgebra (Isolamento da Variável em 2A+B=C)","Pensamento Algébrico Formal (Manutenção da Igualdade/Distribuição)",
+    "Conceito de Número Racional (Divisão Incompleta)","Visualização e Consistência da Quantidade Fracionária","Soma e Subtração de Partes Iguais",
+    "Multiplicação de Frações (Cálculo de 'Parte de uma Parte')","Domínio do MMC Intuitivo e Inversão da Divisão",
+    "Aplicação de Frações com Denominador 100 (Decomposição Mental)","Entendimento da Multiplicação Repetida","Manipulação de Exponentes (Regras x^a · x^b)",
+    "Busca pela Base (Reversibilidade Exponencial)","Distinção entre Racionais e Irracionais (Raiz Não Exata)","Hierarquia e Inclusão dos Conjuntos Numéricos (N a R)",
+    "Introdução ao Conjunto Solução (Desigualdades <, >)"
+  ];
+
+  var STRUCT = {
+    COMPARACAO:'comparação', REVERSIBILIDADE:'reversibilidade', CLASSIFICACAO:'classificação',
+    PROPORCAO:'proporcionalidade', CORRESP:'correspondência', REGRA:'regra/indução',
+    EQUILIBRIO:'equilíbrio', OPERACOES:'operações', ALGEBRA:'álgebra', RACIONAIS:'racionais',
+    EXPO:'exponenciação', RAD:'radiciação', CONJUNTOS:'conjuntos', INEQ:'inequações'
+  };
+
+  var DATA_KEY = "do0aoinfinito_data_v34_premium";
+  var data = (function(){
+    var raw = storage.get(DATA_KEY);
+    if(!raw) return { alunos:{}, alunoAtivo:null };
+    try { var obj = JSON.parse(raw); if(!obj || !obj.alunos) return { alunos:{}, alunoAtivo:null }; return obj; }
+    catch(e){ return { alunos:{}, alunoAtivo:null }; }
+  })();
+
+  var state = (data.alunoAtivo && data.alunos[data.alunoAtivo]) ? data.alunos[data.alunoAtivo] : null;
+
+  function normalizeState(s){
+    if(!s) return null;
+    if(typeof s.stage !== 'number') s.stage = 0;
+    if(typeof s.dominio !== 'number') s.dominio = 0;
+    if(!s.fluidez || !s.fluidez.length) s.fluidez = [];
+    if(typeof s.risco !== 'number') s.risco = 0;
+    if(typeof s.total !== 'number') s.total = 0;
+    if(!s.history) s.history = [];
+    if(!s.lastErrors) s.lastErrors = [];
+    if(!s.posCount) s.posCount = [0,0,0,0];
+    if(!s.structScore) s.structScore = 50;
+    if(!s.fluencyScore) s.fluencyScore = 50;
+    if(!s.repair) s.repair = null;
+    if(!s.structErrCount) s.structErrCount = {};
+    if(!s.errTypeCount) s.errTypeCount = {};
+    if(!s.contentErrCount) s.contentErrCount = {};
+    if(!s.review) s.review = null;
+
+    if(typeof s.streakCorrect !== 'number') s.streakCorrect = 0;
+    if(!s.transition) s.transition = null; // {from:int,to:int,remaining:int,step:int}
+    return s;
+  }
+  state = normalizeState(state);
+
+  function save(){
+    if(data.alunoAtivo && state) data.alunos[data.alunoAtivo] = state;
+    storage.set(DATA_KEY, JSON.stringify(data));
+  }
+
+  function score(s){
+    var maxStage = STAGES.length-1;
+    var partFlu = (s.fluencyScore/100)*30;
+    var partStage = (s.stage/maxStage)*20;
+    var partDom = s.dominio*0.35;
+    var partStruct = (s.structScore/100)*15;
+    var partRisk = (100 - Math.min(s.risco*20,100))*0.1;
+    return Math.round(partDom + partFlu + partStage + partStruct + partRisk);
+  }
+
+  var app = document.getElementById('app');
+  var q=null, startTime=0, accepting=true;
+  var view = 'play';
+
+  function setHTML(html){ app.innerHTML = html; }
+
+  function makeOpt(id, text, errType, hint){
+    return { id:id, text:String(text), errType:errType||'atenção', hint:hint||'' };
+  }
+  function uniqOpts(opts){ return uniqByKey(opts, function(o){ return o.id; }); }
+
+  function pickLeastUsedPos(){
+    var min=state.posCount[0], idx=0;
+    for(var i=1;i<4;i++){ if(state.posCount[i]<min){ min=state.posCount[i]; idx=i; } }
+    return idx;
+  }
+
+  function balanceCorrectPosition(opts, correctId){
+    var least = pickLeastUsedPos();
+    var pos=-1;
+    for(var i=0;i<opts.length;i++){ if(String(opts[i].id)===String(correctId)){ pos=i; break; } }
+    if(pos===-1) return opts;
+    if(least<opts.length && pos!==least){ var t=opts[least]; opts[least]=opts[pos]; opts[pos]=t; }
+    return opts;
+  }
+
+
+  function stageForNextQuestion(){
+    // Transição em espiral: mistura revisão do estágio anterior para suavizar a curva.
+    if(state && state.transition && state.transition.remaining>0){
+      var tr = state.transition; // snapshot
+      tr.step = (tr.step||0)+1;
+      var usePrev = (tr.step % 3 === 0); // a cada 3, revisa
+      tr.remaining--;
+      if(tr.remaining<=0){ state.transition=null; }
+      return usePrev ? tr.from : tr.to;
+    }
+    return state ? state.stage : 0;
+  }
+  function ensureUniqueCorrect(opts, correctId){
+    var c=0;
+    for(var i=0;i<opts.length;i++){ if(String(opts[i].id)===String(correctId)) c++; }
+    return c===1;
+  }
+
+  function mkQuestion(text, opts, correctId, explain, structureTags, contentTag){
+    opts = uniqOpts(opts);
+    if(opts.length>4) opts = opts.slice(0,4);
+    if(opts.length<2) return null;
+
+    opts = shuffle(opts);
+    var has=false;
+    for(var i=0;i<opts.length;i++) if(String(opts[i].id)===String(correctId)) has=true;
+    if(!has) opts[0]=makeOpt(correctId, String(correctId), 'correct','');
+    opts = uniqOpts(opts);
+    opts = shuffle(opts);
+    if(!ensureUniqueCorrect(opts, correctId)) return null;
+    opts = balanceCorrectPosition(opts, correctId);
+
+    return {
+      text:String(text),
+      opts:opts,
+      correctId:String(correctId),
+      explain:String(explain||''),
+      structureTags:structureTags||[],
+      contentTag:contentTag||'',
+      stage: state.stage
+    };
+  }
+
+  // --- Premium variations already integrated in generator below (full switch preserved) ---
+  function conflictQuestion(stage){
+    if(stage===16 || stage===17){
+      var a=rand(2,5), b=a+rand(1,4);
+      var stmt="Verdadeiro ou falso: 1/"+b+" é maior que 1/"+a+" porque "+b+" é maior que "+a+".";
+      var explain="Falso. Em frações unitárias, quanto maior o denominador, menor a parte: 1/"+b+" < 1/"+a+".";
+      return mkQuestion(stmt,[makeOpt('V','Concordo','conceitual',''), makeOpt('F','Discordo','correct','')],'F',explain,[STRUCT.RACIONAIS,STRUCT.COMPARACAO,STRUCT.REVERSIBILIDADE],'frações');
+    }
+    if(stage===22){
+      var stmt2="Verdadeiro ou falso: x^2 × x^3 = x^6 (porque 2×3 = 6).";
+      var explain2="Falso. Ao multiplicar potências de mesma base, você soma os expoentes: x^2 × x^3 = x^(2+3) = x^5.";
+      return mkQuestion(stmt2,[makeOpt('V','Concordo','conceitual',''), makeOpt('F','Discordo','correct','')],'F',explain2,[STRUCT.EXPO,STRUCT.REGRA],'expoentes');
+    }
+    return null;
+  }
+
+  function structuralEquivalenceFraction(){
+    var k=rand(2,5);
+    var num=1*k, den=2*k;
+    var correct=num+"/"+den;
+    var w1="1/2", w2=(num+1)+"/"+den, w3=num+"/"+(den+1);
+    return mkQuestion("Qual fração é equivalente a 1/2?",
+      [makeOpt(correct,correct,'correct',''), makeOpt(w2,w2,'conceitual',''), makeOpt(w3,w3,'conceitual',''), makeOpt(w1,w1,'operacional','')],
+      correct,
+      "Frações equivalentes representam a mesma quantidade. 1/2 = "+correct+" (multiplicando por "+k+").",
+      [STRUCT.RACIONAIS,STRUCT.CLASSIFICACAO,STRUCT.REVERSIBILIDADE],
+      'frações'
+    );
+  }
+
+  function microGeneralization(stage){
+    if(stage===11){
+      var a=rand(2,4), b=rand(1,6);
+      var text="Se a regra é: sai = ("+a+" × entra) + "+b+", então para entra = x, o que sai?";
+      var correct=a+"x+"+b, w1=(a+b)+"x", w2=a+"x-"+b, w3=a+"+x+"+b;
+      return mkQuestion(text,[makeOpt(correct,correct,'correct',''),makeOpt(w1,w1,'conceitual',''),makeOpt(w2,w2,'conceitual',''),makeOpt(w3,w3,'atenção','')],
+        correct,"Generalizar é trocar um número por uma letra: sai = "+a+"·x + "+b+".",[STRUCT.REGRA,STRUCT.ALGEBRA],'funções');
+    }
+    if(stage===14){
+      var A=rand(2,4), B=rand(2,6);
+      var text2="Se "+A+" × (x + "+B+") = ? , qual expressão é equivalente?";
+      var correct2=A+"x+"+(A*B), w12=A+"x+"+B, w22=(A+B)+"x", w32=A+"(x+"+B+")";
+      return mkQuestion(text2,[makeOpt(correct2,correct2,'correct',''),makeOpt(w12,w12,'conceitual',''),makeOpt(w22,w22,'conceitual',''),makeOpt(w32,w32,'atenção','')],
+        correct2,"Distributiva: "+A+"(x+"+B+") = "+A+"x + "+A+"·"+B+" = "+correct2+".",[STRUCT.ALGEBRA,STRUCT.EQUILIBRIO,STRUCT.REVERSIBILIDADE],'álgebra');
+    }
+    return null;
+  }
+
+  function genCore(){
+    var s = stageForNextQuestion();
+    if(Math.random()<0.08){ var cq=conflictQuestion(s); if(cq) return cq; }
+    if((s===16||s===17) && Math.random()<0.18) return structuralEquivalenceFraction();
+    if(state.risco===0 && state.dominio>=30 && Math.random()<0.12){ var mg=microGeneralization(s); if(mg) return mg; }
+
+    // Stage-based questions (identical logic to prior premium build)
+    var a,b,t,p,x,y,c,den,num1,num2,divisor,quociente,resto,dividendo,tries,A,B,ans;
+
+    if(s===0){ a=rand(1,9); do{b=rand(1,9);}while(a===b); ans=Math.max(a,b);
+      return mkQuestion("Qual é o número maior?", [makeOpt(a,a,(a===ans?'correct':'atenção'),''), makeOpt(b,b,(b===ans?'correct':'atenção'), '')], ans,
+        "Compare os dois números: o maior representa a maior quantidade.", [STRUCT.COMPARACAO], 'números'); }
+
+    if(s===1){
+      tries=0;
+      do{ A=rand(0,20); B=rand(0,20); tries++; }while((A===B || Math.abs(A-10)===Math.abs(B-10)) && tries<80);
+      if(A===B || Math.abs(A-10)===Math.abs(B-10)){ A=2; B=15; }
+      ans=(Math.abs(A-10)>Math.abs(B-10))?A:B;
+      var distract=(ans===A)?B:A;
+      return mkQuestion("Qual número está mais distante do 10?",
+        [makeOpt(ans,ans,'correct',''), makeOpt(distract,distract,'conceitual','Pense na distância até 10 (|x-10|).')],
+        ans, "A distância até 10 é |x-10|. O mais distante tem maior |x-10|.",
+        [STRUCT.COMPARACAO,STRUCT.REVERSIBILIDADE],'números');
+    }
+
+    if(s===2){ t=[10,12,15][rand(0,2)]; p=rand(1,t-1); ans=t-p; var w1=p; var w2=ans+1;
+      return mkQuestion("Se temos "+p+", quanto falta para chegar em "+t+"?",
+        [makeOpt(ans,ans,'correct',''), makeOpt(w1,w1,'conceitual','Isso é o que você já tem.'), makeOpt(w2,w2,'atenção','')],
+        ans, "Falta = "+t+" - "+p+" = "+ans+".", [STRUCT.REVERSIBILIDADE,STRUCT.OPERACOES],'adição/subtração'); }
+
+    if(s===3){ var st=rand(5,15); c=rand(1,5); var correct="Aumentou "+c; var wrong="Diminuiu "+c;
+      return mkQuestion("O que aconteceu se "+st+" virou "+(st+c)+"?",
+        [makeOpt(correct,correct,'correct',''), makeOpt(wrong,wrong,'conceitual','Se ficou maior, aumentou.')],
+        correct, "Como passou de "+st+" para "+(st+c)+", houve aumento de "+c+".", [STRUCT.REVERSIBILIDADE,STRUCT.COMPARACAO],'transformações'); }
+
+    if(s===4){ x=rand(2,6); ans=x*2;
+      return mkQuestion("Qual é o dobro de "+x+"?",
+        [makeOpt(ans,ans,'correct',''), makeOpt(x*3,x*3,'conceitual','Dobro é ×2.'), makeOpt(x+2,x+2,'operacional','')],
+        ans, "Dobro: "+x+"×2 = "+ans+".", [STRUCT.PROPORCAO,STRUCT.OPERACOES],'proporção'); }
+
+    if(s===5){ x=rand(1,9); y=rand(1,9); ans=x+y;
+      return mkQuestion(x+" + "+y+" = ?",
+        [makeOpt(ans,ans,'correct',''), makeOpt(ans+1,ans+1,'operacional',''), makeOpt(ans-1,ans-1,'operacional','')],
+        ans, "Soma: "+x+" + "+y+" = "+ans+".", [STRUCT.OPERACOES],'adição'); }
+
+    if(s===6){ x=rand(2,5); y=rand(2,8); ans=x*y;
+      return mkQuestion("Você está distribuindo "+x+" cadernos, com "+y+" folhas em cada um. Quantas folhas são no total?",
+        [makeOpt(ans,ans,'correct',''), makeOpt(x+y,x+y,'conceitual','Multiplicação é grupos iguais.'), makeOpt((x*y)-y,(x*y)-y,'operacional','')],
+        ans, "Multiplicação: "+x+"×"+y+" = "+ans+".", [STRUCT.OPERACOES],'multiplicação'); }
+
+    if(s===7){ x=rand(2,8); y=rand(2,5); ans=x*y;
+      return mkQuestion("Quanto é "+x+" multiplicado por "+y+"?",
+        [makeOpt(ans,ans,'correct',''), makeOpt(ans+x,ans+x,'operacional',''), makeOpt(ans-x,ans-x,'operacional','')],
+        ans, "Multiplicação: "+x+"×"+y+" = "+ans+".", [STRUCT.OPERACOES],'multiplicação'); }
+
+    if(s===8){
+      divisor=rand(2,5); quociente=rand(3,7); resto=rand(0,divisor-1); dividendo=divisor*quociente+resto;
+      ans=resto;
+      return mkQuestion("Você tem "+dividendo+" adesivos para "+divisor+" amigos. Se dividir o máximo possível, quantos adesivos sobrarão para você?",
+        [makeOpt(ans,ans,'correct',''), makeOpt(quociente,quociente,'conceitual','Isso é o quociente.'), makeOpt(ans+1,ans+1,'atenção','')],
+        ans, "O resto é o que sobra após dividir em partes iguais.", [STRUCT.REVERSIBILIDADE,STRUCT.OPERACOES],'divisão'); }
+
+    if(s===9){
+      var fator=rand(2,5); var produto=rand(10,30); dividendo=produto-(produto%fator); ans=dividendo/fator;
+      return mkQuestion("Pense na multiplicação: "+fator+" vezes *qual número* resulta em "+dividendo+"?",
+        [makeOpt(ans,ans,'correct',''), makeOpt(ans+1,ans+1,'operacional',''), makeOpt(ans-1,ans-1,'operacional','')],
+        ans, "x = "+dividendo+" ÷ "+fator+" = "+ans+".", [STRUCT.REVERSIBILIDADE,STRUCT.OPERACOES],'divisão'); }
+
+    if(s===10){
+      var dif=rand(1,4); var a1=rand(5,10); var b1=a1+dif; var a2=a1+rand(1,3); ans=a2+dif;
+      return mkQuestion("A relação é: quando o Lado A é "+a1+", o Lado B é "+b1+". Se o Lado A mudar para "+a2+", qual será o Lado B?",
+        [makeOpt(ans,ans,'correct',''), makeOpt(ans+1,ans+1,'operacional',''), makeOpt(a2-dif,a2-dif,'conceitual','A diferença se mantém.')],
+        ans, "B = A + "+dif+".", [STRUCT.CORRESP,STRUCT.REGRA],'relações'); }
+
+    if(s===11){
+      var tipo11=rand(0,1); var n1=rand(2,6); var nTeste=n1+rand(1,3); var nEx2=n1+rand(4,6); var mult,add;
+      if(tipo11===0){ add=rand(3,6); ans=nTeste+add;
+        return mkQuestion("Descubra a regra: Entra "+n1+", Sai "+(n1+add)+". Entra "+nEx2+", Sai "+(nEx2+add)+". Se entrar "+nTeste+", o que sai?",
+          [makeOpt(ans,ans,'correct',''), makeOpt(ans+1,ans+1,'operacional',''), makeOpt(ans-1,ans-1,'operacional','')],
+          ans, "Regra: sai = entra + "+add+".", [STRUCT.REGRA,STRUCT.CORRESP],'funções'); }
+      else { mult=rand(2,3); ans=nTeste*mult;
+        return mkQuestion("Descubra a regra: Entra "+n1+", Sai "+(n1*mult)+". Entra "+nEx2+", Sai "+(nEx2*mult)+". Se entrar "+nTeste+", o que sai?",
+          [makeOpt(ans,ans,'correct',''), makeOpt(ans+1,ans+1,'operacional',''), makeOpt(ans-1,ans-1,'operacional','')],
+          ans, "Regra: sai = entra × "+mult+".", [STRUCT.REGRA,STRUCT.CORRESP],'funções'); }
+    }
+
+    if(s===12){
+      if(rand(0,1)===0){
+        var n1a=rand(2,5), t1a=rand(8,15), n2a=rand(2,5), t2a=rand(8,15);
+        var p1=n1a/t1a, p2=n2a/t2a, ansAB=(p1>=p2)?'A':'B';
+        return mkQuestion("Qual a melhor chance de sucesso? Opção A: "+n1a+" acertos em "+t1a+" tentativas. Opção B: "+n2a+" acertos em "+t2a+" tentativas.",
+          [makeOpt('A','Opção A', (ansAB==='A'?'correct':'conceitual'), ''), makeOpt('B','Opção B', (ansAB==='B'?'correct':'conceitual'), '')],
+          ansAB, "Compare as razões: "+n1a+"/"+t1a+" vs "+n2a+"/"+t2a+".", [STRUCT.PROPORCAO,STRUCT.COMPARACAO],'razões');
+      } else {
+        var v=rand(4,10)*10, perc=10, d=v*(perc/100), ansV=v-d;
+        return mkQuestion("Um produto custa "+v+" reais. Qual é o valor final que você pagaria se tiver "+perc+"% de desconto?",
+          [makeOpt(ansV,ansV,'correct',''), makeOpt(v-(v*(20/100)), v-(v*(20/100)),'conceitual',''), makeOpt(v,v,'atenção','')],
+          ansV, "Desconto: "+v+" - "+d+" = "+ansV+".", [STRUCT.PROPORCAO,STRUCT.REVERSIBILIDADE],'porcentagem');
+      }
+    }
+
+    if(s===13){
+      var X=rand(2,5), A3=rand(2,4), B3=rand(1,5), C3=A3*X+B3;
+      return mkQuestion("No enigma "+A3+" × X + "+B3+" = "+C3+", qual é o valor de X?",
+        [makeOpt(X,X,'correct',''), makeOpt(X+1,X+1,'operacional',''), makeOpt(X-1,X-1,'operacional','')],
+        X, "X = ("+C3+" - "+B3+") ÷ "+A3+" = "+X+".", [STRUCT.ALGEBRA,STRUCT.REVERSIBILIDADE],'álgebra');
+    }
+
+    if(s===14){
+      var X2=rand(1,4), A4=rand(2,3), B4=rand(2,5), C4=A4*(X2+B4);
+      return mkQuestion("Resolva a equação: "+A4+" × (X + "+B4+") = "+C4+". Qual é o valor de X?",
+        [makeOpt(X2,X2,'correct',''), makeOpt(X2+1,X2+1,'operacional',''), makeOpt(X2-1,X2-1,'operacional','')],
+        X2, "X = "+(C4/A4)+" - "+B4+" = "+X2+".", [STRUCT.EQUILIBRIO,STRUCT.ALGEBRA,STRUCT.REVERSIBILIDADE],'álgebra');
+    }
+
+    if(s===15){
+      var n=rand(1,5), d2=rand(n+1,9); var ans15=n+"/"+d2;
+      return mkQuestion("Você tem "+n+" partes e o total é "+d2+". Como você representa esta divisão?",
+        [makeOpt(ans15,ans15,'correct',''), makeOpt(d2+"/"+n,d2+"/"+n,'conceitual','Inverteu.'), makeOpt(n+"-"+d2,n+"-"+d2,'atenção','')],
+        ans15, "A fração representa partes do todo: "+n+" de "+d2+" → "+ans15+".", [STRUCT.RACIONAIS,STRUCT.CLASSIFICACAO],'frações');
+    }
+
+    if(s===16){
+      var c16=rand(2,4); var ans16="2/"+(c16*2);
+      return mkQuestion("Você comeu 1/"+c16+" de uma pizza. Qual destas frações é o mesmo que você comeu?",
+        [makeOpt(ans16,ans16,'correct',''), makeOpt("1/"+(c16*2),"1/"+(c16*2),'conceitual',''), makeOpt("2/"+(c16*2+2),"2/"+(c16*2+2),'conceitual','')],
+        ans16, "Frações equivalentes: multiplique numerador e denominador pelo mesmo número.", [STRUCT.RACIONAIS,STRUCT.REVERSIBILIDADE],'frações');
+    }
+
+    if(s===17){
+      den=rand(5,9); num1=rand(1,den-3); num2=rand(1,den-num1-1); var ans17=(num1+num2)+"/"+den;
+      return mkQuestion("Se você tem "+num1+"/"+den+" e ganha mais "+num2+"/"+den+", quanto você tem no total?",
+        [makeOpt(ans17,ans17,'correct',''), makeOpt((num1*num2)+"/"+den,(num1*num2)+"/"+den,'conceitual',''), makeOpt(num1+"/"+den,num1+"/"+den,'atenção','')],
+        ans17, "Com denominadores iguais, some numeradores.", [STRUCT.RACIONAIS,STRUCT.OPERACOES],'frações');
+    }
+
+    if(s===18){
+      var dA=rand(2,4), dB=rand(2,4); var ans18="1/"+(dA*dB);
+      return mkQuestion("Quanto é 1/"+dA+" de 1/"+dB+"? (Multiplicação)",
+        [makeOpt(ans18,ans18,'correct',''), makeOpt("2/"+(dA+dB),"2/"+(dA+dB),'conceitual',''), makeOpt(dB+"/"+dA,dB+"/"+dA,'conceitual','')],
+        ans18, "Multiplicação de frações: (1/"+dA+")×(1/"+dB+") = "+ans18+".", [STRUCT.RACIONAIS,STRUCT.OPERACOES],'frações');
+    }
+
+    if(s===19){
+      if(rand(0,1)===0){
+        var denMaior=rand(4,8)*2, denMenor=denMaior/2, numFinal=(denMaior/denMenor)+1, ans19=numFinal+"/"+denMaior;
+        return mkQuestion("Qual o resultado de 1/"+denMenor+" + 1/"+denMaior+"?",
+          [makeOpt(ans19,ans19,'correct',''), makeOpt("2/"+denMaior,"2/"+denMaior,'conceitual',''), makeOpt((numFinal-1)+"/"+denMaior,(numFinal-1)+"/"+denMaior,'operacional','')],
+          ans19, "Converta para denominador comum e some.", [STRUCT.RACIONAIS,STRUCT.REVERSIBILIDADE,STRUCT.OPERACOES],'frações');
+      } else {
+        var dd1=rand(2,4), dd2=rand(2,4); var ans192=dd2+"/"+dd1;
+        return mkQuestion("Qual o resultado de 1/"+dd1+" ÷ 1/"+dd2+"?",
+          [makeOpt(ans192,ans192,'correct',''), makeOpt("1/"+(dd1*dd2),"1/"+(dd1*dd2),'conceitual',''), makeOpt("1/"+dd1,"1/"+dd1,'atenção','')],
+          ans192, "Dividir por 1/"+dd2+" é multiplicar por "+dd2+".", [STRUCT.RACIONAIS,STRUCT.REVERSIBILIDADE],'frações');
+      }
+    }
+
+    if(s===20){
+      var total=rand(3,9)*10, percA=[10,20,30,40][rand(0,3)], ans20=total*(percA/100);
+      return mkQuestion("Quanto é "+percA+"% de "+total+"? (Dica: calcule 10% primeiro)",
+        [makeOpt(ans20,ans20,'correct',''), makeOpt(ans20+1,ans20+1,'operacional',''), makeOpt(total-ans20,total-ans20,'conceitual','')],
+        ans20, "Percentual é fração de 100.", [STRUCT.PROPORCAO,STRUCT.RACIONAIS],'porcentagem');
+    }
+
+    if(s===21){
+      var base=rand(2,5), expo=rand(2,4), ans21=Math.pow(base,expo);
+      return mkQuestion("Quanto é "+base+" elevado a "+expo+"?",
+        [makeOpt(ans21,ans21,'correct',''), makeOpt(base*expo,base*expo,'conceitual',''), makeOpt(ans21+1,ans21+1,'operacional','')],
+        ans21, "Exponenciação é multiplicação repetida.", [STRUCT.EXPO,STRUCT.OPERACOES],'expoentes');
+    }
+
+    if(s===22){
+      var base2=rand(2,3), e1=rand(2,4), e2=rand(1,3), ans22=e1+e2;
+      return mkQuestion("Se "+base2+"^"+e1+" × "+base2+"^"+e2+" = "+base2+"^X, qual é o valor de X?",
+        [makeOpt(ans22,ans22,'correct',''), makeOpt(e1*e2,e1*e2,'conceitual',''), makeOpt(e1-e2,e1-e2,'atenção','')],
+        ans22, "Mesma base: soma expoentes.", [STRUCT.EXPO,STRUCT.REGRA],'expoentes');
+    }
+
+    if(s===23){
+      var r=rand(3,10);
+      return mkQuestion("Qual é a raiz quadrada de "+(r*r)+"?",
+        [makeOpt(r,r,'correct',''), makeOpt(r+1,r+1,'operacional',''), makeOpt(r*2,r*2,'conceitual','')],
+        r, "√("+r*r+") = "+r+".", [STRUCT.RAD,STRUCT.REVERSIBILIDADE],'radiciação');
+    }
+
+    if(s===24){
+      var irr=Math.pow(rand(2,5),2)+1;
+      var corr="Raiz de "+irr;
+      var r2="Raiz de "+Math.pow(rand(3,5),2);
+      return mkQuestion("Qual destes não pode ser escrito como fração (a/b)?",
+        [makeOpt(corr,corr,'correct',''), makeOpt("0.5","0.5",'conceitual',''), makeOpt(r2,r2,'conceitual','')],
+        corr, "Raiz não exata é exemplo típico de irracional.", [STRUCT.CONJUNTOS,STRUCT.RACIONAIS],'irracionais');
+    }
+
+    if(s===25){
+      var tipo=rand(0,2), numero, conjunto;
+      if(tipo===0){ numero=rand(1,10); conjunto="Naturais (N)"; }
+      else if(tipo===1){ numero=-rand(1,10); conjunto="Inteiros (Z)"; }
+      else { numero=rand(1,5)+"/"+rand(2,5); conjunto="Racionais (Q)"; }
+      return mkQuestion("Qual o menor conjunto numérico a que "+numero+" pertence?",
+        [makeOpt(conjunto,conjunto,'correct',''), makeOpt("Reais (R)","Reais (R)",'conceitual',''), makeOpt("Irracionais","Irracionais",'conceitual','')],
+        conjunto, "Queremos o menor conjunto que contém o número.", [STRUCT.CONJUNTOS,STRUCT.CLASSIFICACAO],'conjuntos');
+    }
+
+    if(s===26){
+      var AA=rand(1,3), BB=rand(1,5), CC=rand(6,15);
+      var val=Math.ceil((CC-BB)/AA);
+      return mkQuestion("Qual é o menor número inteiro que satisfaz: "+AA+" × X + "+BB+" > "+CC+" ?",
+        [makeOpt(val,val,'correct',''), makeOpt(val+1,val+1,'atenção',''), makeOpt(val-1,val-1,'conceitual','')],
+        val, "X > "+((CC-BB)/AA).toFixed(2)+", então o menor inteiro é "+val+".", [STRUCT.INEQ,STRUCT.ALGEBRA],'inequações');
+    }
+
+    return mkQuestion("(Fallback) Qual é o maior?", [makeOpt(12,12,'correct',''), makeOpt(8,8,'atenção','')], 12, "12 > 8.", [STRUCT.COMPARACAO],'números');
+  }
+
+  function gen(){
+    var tries=0, candidate=null;
+    while(tries<80){
+      candidate = genCore();
+      if(!candidate || !candidate.opts || candidate.opts.length<2){ tries++; continue; }
+      if(!ensureUniqueCorrect(candidate.opts, candidate.correctId)){ tries++; continue; }
+      return candidate;
+    }
+    return mkQuestion("(Fallback Final) Qual é o maior?", [makeOpt(12,12,'correct',''), makeOpt(8,8,'atenção','')], 12, "12 > 8.", [STRUCT.COMPARACAO],'números');
+  }
+
+  function goto(v){ view=v; renderView(); }
+
+  function login(){
+    view='login';
+    var lista=[];
+    for(var k in data.alunos) if(data.alunos.hasOwnProperty(k)) lista.push(k);
+
+    var listaHtml='';
+    for(var i=0;i<lista.length;i++){
+      var nome=lista[i];
+      var st=normalizeState(data.alunos[nome]);
+      listaHtml += '<button class="btn-select" data-name="'+escapeHtml(nome)+'">'+escapeHtml(nome)+' (Nível '+escapeHtml(STAGES[st.stage]||STAGES[0])+')</button>';
+    }
+
+    var html='<h2>👋 Bem-vindo(a)</h2>';
+    if(lista.length){
+      html+='<h3>Selecione seu perfil:</h3>'+listaHtml+'<hr>';
+    }
+    html+='<h3>Ou crie um novo:</h3>';
+    html+='<input id="nome" placeholder="Seu nome">';
+    html+='<button id="btnStart">🚀 Iniciar</button>';
+    html+='<div class="subnav"><button id="btnHow">❓ Como jogar</button><button id="btnAbout">📚 Sobre o projeto</button></div>';
+
+    setHTML(html);
+
+    var selects = app.querySelectorAll('.btn-select');
+    for(i=0;i<selects.length;i++){
+      selects[i].addEventListener('click', function(){ selectAluno(this.getAttribute('data-name')); });
+    }
+    document.getElementById('btnStart').addEventListener('click', start);
+    document.getElementById('btnHow').addEventListener('click', function(){ goto('howto'); });
+    document.getElementById('btnAbout').addEventListener('click', function(){ goto('about'); });
+  }
+
+  function selectAluno(nome){
+    data.alunoAtivo = nome;
+    state = normalizeState(data.alunos[nome]);
+    save();
+    goto('play');
+    next();
+  }
+
+  function start(){
+    var input=document.getElementById('nome');
+    var n=sanitizeName(input?input.value:'');
+    if(!n){ alert('Digite seu nome'); return; }
+    if(data.alunos[n]){ selectAluno(n); return; }
+    data.alunoAtivo=n;
+    state = normalizeState({ stage:0, dominio:0, fluidez:[], risco:0, total:0, history:[], lastErrors:[], posCount:[0,0,0,0],
+      structScore:50, fluencyScore:50, repair:null, structErrCount:{}, errTypeCount:{}, contentErrCount:{}, review:null });
+    save();
+    goto('play'); next();
+  }
+
+  function renderTopNav(){
+    return '<div class="subnav">'+
+      '<button id="navPlay" class="'+(view==='play'?'primary':'')+'">🎯 Jogar</button>'+
+      '<button id="navReview" class="'+((view==='reviewPick'||view==='reviewPlay')?'primary':'')+'">🧠 Revisão</button>'+
+      '<button id="navReport" class="'+(view==='report'?'primary':'')+'">📄 Relatório</button>'+
+      '<button id="navHow" class="'+(view==='howto'?'primary':'')+'">❓ Como jogar</button>'+
+      '<button id="navAbout" class="'+(view==='about'?'primary':'')+'">📚 Sobre</button>'+
+    '</div>';
+  }
+
+  function wireTopNav(){
+    var e;
+    e=document.getElementById('navPlay'); if(e) e.addEventListener('click', function(){ goto('play'); next(); });
+    e=document.getElementById('navReview'); if(e) e.addEventListener('click', function(){ goto('reviewPick'); renderView(); });
+    e=document.getElementById('navReport'); if(e) e.addEventListener('click', function(){ goto('report'); renderView(); });
+    e=document.getElementById('navHow'); if(e) e.addEventListener('click', function(){ goto('howto'); renderView(); });
+    e=document.getElementById('navAbout'); if(e) e.addEventListener('click', function(){ goto('about'); renderView(); });
+  }
+
+  function renderHowTo(){
+    // Nota: abordagem fluência-primeiro (currículo fica implícito, sem travar o aluno).
+    var html='<h2>❓ Como jogar</h2>';
+    html+=renderTopNav();
+    html+='<div class="card"><b>Objetivo</b><br>Este jogo não mede apenas rapidez: ele treina <b>pensamento matemático</b> (relações, estruturas e ideias).</div>';
+    html+='<div class="card"><b>Como responder</b><br>Você pode clicar nas alternativas ou usar as teclas <b>1, 2, 3 e 4</b> do teclado.</div>';
+    html+='<div class="card"><b>Errar faz parte</b><br>Alguns erros indicam distração; outros mostram que um conceito ainda precisa de consolidação. O jogo usa isso para ajustar os próximos desafios.</div>';
+    html+='<div class="card"><b>Indicadores</b><br><ul style="margin:8px 0 0 18px;padding:0;">'+
+          '<li><b>Domínio</b>: quanto você consolidou o conceito atual.</li>'+
+          '<li><b>Risco</b>: sinal de instabilidade (não é punição).</li>'+
+          '<li><b>Fluidez</b>: como você organiza o raciocínio no tempo (acertos).</li>'+
+        '</ul></div>';
+    html+='<div class="card"><b>Revisão</b><br>Revisão não é “voltar de fase”. É fortalecer uma ideia específica até ficar estável.</div>';
+    html+='<div class="card"><b>Conectar com o desenvolvedor</b><br>Se o projeto te ajudou, considere acompanhar o trabalho do Prof. Rafael Haddad no LinkedIn:<br>'+
+          '<a href="https://www.linkedin.com/in/orafaelhaddad/" target="_blank" rel="noopener">🔗 Abrir LinkedIn</a></div>';
+    html+='<button id="btnBackFromHow">⬅ Voltar</button>';
+    setHTML(html);
+    wireTopNav();
+    document.getElementById('btnBackFromHow').addEventListener('click', function(){
+      if(data.alunoAtivo) { goto('play'); next(); } else login();
+    });
+  }
+
+  function renderAbout(){
+    var html='<h2>📚 Sobre o projeto</h2>';
+    html+=renderTopNav();
+    html+='<div class="card"><p style="margin-top:0">O <b>Do 0 ao Infinito</b> é um sistema educacional voltado ao desenvolvimento do <b>pensamento matemático</b>, concebido a partir de princípios da psicologia do desenvolvimento, psicopedagogia, neurociência cognitiva e educação matemática.</p>'+
+          '<p>O projeto enfatiza que aprender matemática não se resume a procedimentos, mas envolve a construção progressiva de <b>estruturas cognitivas</b> (reversibilidade, proporcionalidade, equivalência, classificação, pensamento algébrico inicial e controle metacognitivo).</p>'+
+          '<p>O sistema distingue tipos de erro (<i>conceitual</i>, <i>operacional</i> e <i>atenção</i>) e utiliza essas evidências para orientar intervenções pedagógicas mais precisas. A progressão acontece ao longo de uma “linha do tempo” (sensação de avanço), enquanto a <b>Revisão</b> atua como mecanismo de consolidação estrutural, permitindo trabalhar fragilidades sem regressão artificial de níveis.</p>'+
+          '<p style="margin-bottom:0">Desenvolvedor: <b>Rafael Haddad</b> — psicanalista, psicopedagogo, neurocientista e educador.</p></div>';
+    html+='<div class="card"><b>Contato e agradecimento</b><br>Se este sistema foi útil para você, obrigado por usar e compartilhar. Você pode acompanhar e recomendar o trabalho do desenvolvedor diretamente no LinkedIn:<br>'+
+          '<a href="https://www.linkedin.com/in/orafaelhaddad/" target="_blank" rel="noopener">🔗 Conectar no LinkedIn – Prof. Rafael Haddad</a></div>';
+    html+='<button id="btnBackFromAbout">⬅ Voltar</button>';
+    setHTML(html);
+    wireTopNav();
+    document.getElementById('btnBackFromAbout').addEventListener('click', function(){
+      if(data.alunoAtivo) { goto('play'); next(); } else login();
+    });
+  }
+
+  function topCounts(obj, maxN){
+    var arr=[], k;
+    for(k in obj){ if(obj.hasOwnProperty(k)) arr.push({k:k, v:obj[k]}); }
+    arr.sort(function(a,b){ return b.v-a.v; });
+    return arr.slice(0, maxN||10);
+  }
+
+  function renderReviewPick(){
+    var html='<h2>🧠 Revisão</h2>';
+    html+=renderTopNav();
+    html+='<div class="panel"><b>O que é Revisão?</b><br>Revisão é um espaço para fortalecer ideias específicas. Você não “volta de fase”: você consolida estruturas antes de avançar com mais segurança.</div>';
+
+    var recs = topCounts(state.contentErrCount||{}, 6);
+    if(state.repair && state.repair.remaining>0){
+      var tag = state.repair.tag || (CONCEPTS[state.stage]||'');
+      html+='<div class="card"><b>Revisão recomendada agora</b><br><span class="note">Detectamos instabilidade recente. Recomenda-se revisar:</span><br>'+
+            '<button class="btnStartReview" data-tag="'+escapeHtml(tag)+'">▶ Revisar: '+escapeHtml(tag)+'</button></div>';
+    }
+
+    html+='<div class="card"><b>Reforçar uma fraqueza específica</b><br><span class="note">Baseado no seu histórico de erros (local):</span><br>';
+    if(recs.length){
+      for(var i=0;i<recs.length;i++){
+        html+='<button class="btnStartReview" data-tag="'+escapeHtml(recs[i].k)+'">▶ '+escapeHtml(recs[i].k)+' (erros: '+recs[i].v+')</button>';
+      }
+    } else {
+      html+='<p class="note" style="margin:10px 0 0 0">Ainda não há dados suficientes para recomendações. Jogue mais um pouco e volte aqui.</p>';
+    }
+    html+='</div>';
+
+    html+='<button id="btnBackReview">⬅ Voltar</button>';
+    setHTML(html);
+    wireTopNav();
+
+    var btns = app.querySelectorAll('.btnStartReview');
+    for(var j=0;j<btns.length;j++){
+      btns[j].addEventListener('click', function(){
+        var tag = this.getAttribute('data-tag') || '';
+        startReview(tag);
+      });
+    }
+    document.getElementById('btnBackReview').addEventListener('click', function(){ goto('play'); next(); });
+  }
+
+  function startReview(tag){
+    state.review = { tag: String(tag||'').trim() || (CONCEPTS[state.stage]||''), stage: state.stage, consec: 0, wrong: 0, conceptualWrong: 0, started: nowISO() };
+    save();
+    goto('reviewPlay');
+    next();
+  }
+
+  function reviewCriteriaMet(){
+    return state.review && state.review.consec >= 6 && state.review.conceptualWrong === 0 && state.review.wrong <= 2;
+  }
+
+  function bumpCount(map, key){
+    if(!map) return;
+    var k=String(key||'').trim();
+    if(!k) return;
+    map[k] = (map[k]||0) + 1;
+  }
+
+  function pushLastError(obj){
+    state.lastErrors = state.lastErrors || [];
+    state.lastErrors.unshift(obj);
+    if(state.lastErrors.length>20) state.lastErrors.length=20;
+  }
+
+  function updateFluencyAndStructure(ok, tempo, errType, structTags){
+    var med=median(state.fluidez); if(med<=0) med=8;
+    var fastWrong = tempo <= Math.max(2, Math.round(med*0.35));
+    var slowWrong = tempo >= Math.round(med*2.2);
+
+    if(ok){
+      var gain=2;
+      if(tempo<=med) gain=3;
+      if(tempo<=Math.max(2, Math.round(med*0.6))) gain=4;
+      state.fluencyScore = clamp(state.fluencyScore + gain, 0, 100);
+      state.structScore = clamp(state.structScore + 2, 0, 100);
+    } else {
+      var loss=2;
+      if(fastWrong) loss=4;
+      if(slowWrong) loss=3;
+      state.fluencyScore = clamp(state.fluencyScore - loss, 0, 100);
+
+      var sloss = (errType==='conceitual') ? 4 : 2;
+      state.structScore = clamp(state.structScore - sloss, 0, 100);
+
+      bumpCount(state.structErrCount, (structTags && structTags[0]) ? structTags[0] : '');
+      bumpCount(state.errTypeCount, errType || 'atenção');
+    }
+  }
+
+  function renderPlay(){
+    var mediaFluidez = avg(state.fluidez);
+    var currentScore = score(state);
+    var riscoPercent = Math.min(100, state.risco * 20);
+    var riscoClass = (state.risco >= 3) ? 'high-risk' : '';
+    var currentConcept = CONCEPTS[state.stage] || '';
+    var currentStageName = STAGES[state.stage] || '';
+
+    var progressoInfo='';
+    if(view==='reviewPlay' && state.review){
+      progressoInfo = "🧠 Revisão em andamento: <b>"+escapeHtml(state.review.tag)+"</b> — sequência correta: <b>"+state.review.consec+"</b>/6 — erros conceituais: <b>"+state.review.conceptualWrong+"</b>";
+    } else if (state.stage === STAGES.length - 1 && state.dominio >= 80) {
+      progressoInfo = "🏆 Domínio Completo! Nível Máximo de Pensamento Abstrato Alcançado.";
+    } else if (state.stage === STAGES.length - 1) {
+      progressoInfo = "🏆 Nível Máximo Alcançado! Foco em manter Domínio e Fluidez.";
+    } else if (state.risco > 0) {
+      progressoInfo = "⚠️ Risco Alto! " + state.risco + " acerto(s) necessário(s) para zerar o risco.";
+    } else {
+      progressoInfo = "🎯 Meta: Aumentar o domínio em " + (80 - state.dominio) + "% no conceito de " + escapeHtml(currentConcept) + ".";
+    }
+
+    var html='';
+    html+='<h2>'+escapeHtml(data.alunoAtivo || '')+'</h2>';
+    html+=renderTopNav();
+
+    html+='<div class="panel">';
+    html+='<div class="status-line"><span>Estágio: '+(state.stage+1)+'. '+escapeHtml(currentStageName)+(state.stage===STAGES.length-1?' (Máximo)':'')+'</span>'+
+          '<span>Score: '+currentScore+'</span>'+
+          '<span>Fluidez: '+escapeHtml(formatFluidez(mediaFluidez))+'</span></div>';
+
+    html+='<div class="bar-container">'+
+          '<div class="bar-item"><small>Domínio: '+state.dominio+'%</small><div class="bar"><div class="bar-fill" style="width:'+state.dominio+'%"></div></div></div>'+
+          '<div class="bar-item"><small>Risco: '+state.risco+'</small><div class="bar"><div class="risc-bar-fill '+riscoClass+'" style="width:'+riscoPercent+'%"></div></div></div>'+
+          '</div>';
+
+    html+='<p style="font-size:13px;font-weight:bold;margin:0;padding-top:5px;border-top:1px dashed #ccc;">'+progressoInfo+'</p>';
+    html+='</div>';
+
+    html+='<div class="question">'+renderMathInline(q.text)+'</div>';
+    html+='<div class="options">';
+    for(var i=0;i<q.opts.length;i++){
+      html+='<button class="opt" data-idx="'+i+'">'+(i+1)+') '+renderMathInline(q.opts[i].text)+'</button>';
+    }
+    html+='</div>';
+    html+='<div class="feedback" id="fb"></div>';
+
+    html+='<div class="action-buttons">';
+    html+='<button id="btnRanking">🏆 Ranking Local</button>';
+    html+='<button id="btnReport">📄 Relatório</button>';
+    if(view==='reviewPlay') html+='<button id="btnExitReview">⏹ Sair da Revisão</button>';
+    html+='</div>';
+
+    html+='<button class="exit-button" id="btnExit">Sair / Mudar de Perfil</button>';
+
+    setHTML(html);
+    wireTopNav();
+
+    var btns = app.querySelectorAll('button.opt');
+    for(i=0;i<btns.length;i++){
+      btns[i].addEventListener('click', function(){
+        var idx = parseInt(this.getAttribute('data-idx'),10);
+        if(!isNaN(idx)) answerIdx(idx);
+      });
+    }
+
+    document.getElementById('btnRanking').addEventListener('click', function(){ goto('ranking'); renderView(); });
+    document.getElementById('btnReport').addEventListener('click', function(){ goto('report'); renderView(); });
+    document.getElementById('btnExit').addEventListener('click', function(){ login(); });
+    var er = document.getElementById('btnExitReview');
+    if(er) er.addEventListener('click', function(){ state.review=null; save(); goto('play'); next(); });
+  }
+
+  function next(){
+    q = gen();
+    startTime = (new Date()).getTime();
+    accepting = true;
+    if(view==='play' || view==='reviewPlay') renderPlay();
+  }
+
+  function answerIdx(idx){
+    if(!accepting) return;
+    accepting=false;
+
+    var tempo = Math.round(((new Date()).getTime()-startTime)/1000);
+    var fb = document.getElementById('fb');
+    var currentConcept = CONCEPTS[state.stage] || '';
+
+    var chosen = q.opts[idx];
+    var ok = (chosen && String(chosen.id)===String(q.correctId));
+
+    var correctPos=-1;
+    for(var i=0;i<q.opts.length;i++) if(String(q.opts[i].id)===String(q.correctId)) { correctPos=i; break; }
+    if(correctPos>=0 && correctPos<4) state.posCount[correctPos] = (state.posCount[correctPos]||0)+1;
+
+    state.total++;
+    state.history.push({ q:q.text, ok: ok?1:0, stage:state.stage, t:tempo, content:q.contentTag||'', struct:q.structureTags||[] });
+
+    if(ok){
+      fb.innerHTML = "✅ Correto! Fluidez: "+tempo+"s. (+8% Domínio)";
+      state.dominio = Math.min(100, state.dominio + 8);
+      state.streakCorrect = (state.streakCorrect||0) + 1;
+      state.risco = Math.max(0, state.risco - 1);
+
+      state.fluidez.push(tempo);
+      if(state.fluidez.length>10) state.fluidez.shift();
+
+      if(state.repair && state.repair.remaining>0){ state.repair.remaining--; if(state.repair.remaining<=0) state.repair=null; }
+
+      if(view==='reviewPlay' && state.review){ state.review.consec++; }
+    } else {
+      var errType = chosen ? chosen.errType : 'atenção';
+      var chosenText = chosen ? chosen.text : '';
+      var explain = q.explain ? ('<br><span style="font-size:14px;">💡 '+escapeHtml(q.explain)+'</span>') : '';
+      fb.innerHTML = "❌ Incorreto. A resposta era <b>"+renderMathInline(q.opts[correctPos].text)+"</b>. (-5% Domínio, +Risco)"+explain;
+
+      state.dominio = Math.max(0, state.dominio - 4);
+      state.risco++;
+      state.streakCorrect = 0;
+
+      state.repair = { stage: state.stage, tag: q.contentTag || currentConcept, remaining: 5 };
+
+      bumpCount(state.contentErrCount, q.contentTag || currentConcept);
+
+      pushLastError({
+        time: nowISO(),
+        stage: state.stage,
+        stageName: STAGES[state.stage],
+        concept: currentConcept,
+        contentTag: q.contentTag || '',
+        structureTags: q.structureTags || [],
+        errorType: errType,
+        question: q.text,
+        chosen: chosenText,
+        correct: q.opts[correctPos] ? q.opts[correctPos].text : q.correctId
+      });
+
+      if(view==='reviewPlay' && state.review){
+        state.review.wrong++;
+        if(errType==='conceitual') state.review.conceptualWrong++;
+        state.review.consec = 0;
+      }
+    }
+
+    updateFluencyAndStructure(ok, tempo, (chosen?chosen.errType:'atenção'), q.structureTags || []);
+
+    if(view==='reviewPlay' && state.review && reviewCriteriaMet()){
+      fb.innerHTML += "<br>🏅 Revisão concluída! Fraqueza superada com estabilidade.";
+      if(state.contentErrCount && state.review.tag && state.contentErrCount[state.review.tag]){
+        state.contentErrCount[state.review.tag] = Math.max(0, state.contentErrCount[state.review.tag] - 3);
+      }
+      state.review = null;
+      save();
+      window.setTimeout(function(){ goto('reviewPick'); renderView(); }, 900);
+      return;
+    }
+
+    if(view==='play'){
+      // Progressão suave: exige estabilidade (streak) e sobe com "aquecimento" + transição em espiral.
+      var sNow = state.stage;
+      var phase = (sNow<6)?0:((sNow<12)?1:2); // 0=início, 1=meio, 2=avançado
+      var domNeed = (phase===0?70:(phase===1?75:80));
+      var streakNeed = (phase===0?3:(phase===1?4:5));
+      if(state.dominio>=domNeed && state.risco===0 && (state.streakCorrect||0)>=streakNeed && state.stage<STAGES.length-1){
+        var okStruct = state.structScore>=58;
+        var okFlu = state.fluencyScore>=30;
+        if(okStruct && okFlu){
+          var from = state.stage;
+          state.stage++;
+          // aquecimento: não zera tudo, evita "muro"
+          state.dominio=15;
+          state.streakCorrect=0;
+          state.repair=null;
+          // transição em espiral: 8 questões misturando 1/3 do estágio anterior
+          state.transition = { from: from, to: state.stage, remaining: 8, step: 0 };
+          fb.innerHTML += "<br>🥳 Avançando para: <b>"+escapeHtml(STAGES[state.stage])+"</b> <span class='muted'>(com transição suave)</span>";
+        } else {
+          fb.innerHTML += "<br>🔁 Revisão inteligente ativada para consolidar (estrutura/fluência).";
+          state.repair = { stage: state.stage, tag: q.contentTag || currentConcept, remaining: 5 };
+        }
+      }
+    }
+
+    save();
+    window.setTimeout(function(){ next(); }, 900);
+  }
+
+  function renderRanking(){
+    var alunos=[];
+    for(var nome in data.alunos){
+      if(!data.alunos.hasOwnProperty(nome)) continue;
+      var st=normalizeState(data.alunos[nome]);
+      alunos.push({nome:nome, stage:st.stage, score:score(st)});
+    }
+    alunos.sort(function(a,b){ return b.score-a.score; });
+
+    var html='<h2>🏆 Ranking Local</h2>';
+    html+=renderTopNav();
+    html+='<table><tr><th>Pos.</th><th>Aluno</th><th>Nível</th><th>Score</th></tr>';
+    for(var i=0;i<alunos.length;i++){
+      var a=alunos[i];
+      var isActive=(a.nome===data.alunoAtivo);
+      html+='<tr'+(isActive?' style="font-weight:bold;background:#eef2ff;"':'')+'>'+
+            '<td>'+(i+1)+'º</td><td>'+escapeHtml(a.nome)+'</td><td>'+escapeHtml(STAGES[a.stage]||STAGES[0])+'</td><td>'+a.score+'</td></tr>';
+    }
+    html+='</table><button id="btnBackRank">⬅ Voltar</button>';
+    setHTML(html);
+    wireTopNav();
+    document.getElementById('btnBackRank').addEventListener('click', function(){ goto('play'); next(); });
+  }
+
+  function renderReport(){
+    var mediaFluidez = avg(state.fluidez);
+    var currentScore = score(state);
+
+    var recText="";
+    if(state.dominio<50) recText="🔸 Manter foco na prática estruturada para consolidar o estágio atual.";
+    else if(state.risco>2) recText="⚠️ Reforçar a revisão. O erro recorrente indica que o conceito não foi estabilizado.";
+    else recText="✅ Evolução consistente. Buscar o avanço para o próximo estágio cognitivo.";
+
+    var topContent = topCounts(state.contentErrCount||{}, 5);
+
+    var relatorioTexto="";
+    relatorioTexto+="Relatório Cognitivo - Do 0 ao Infinito\n\n";
+    relatorioTexto+="Aluno: "+data.alunoAtivo+"\n";
+    relatorioTexto+="----------------------------------------\n";
+    relatorioTexto+="Estágio Cognitivo Atual: "+STAGES[state.stage]+"\n";
+    relatorioTexto+="Conceito: "+CONCEPTS[state.stage]+"\n";
+    relatorioTexto+="Domínio no Estágio: "+state.dominio+"%\n";
+    relatorioTexto+="Risco de Erro Recorrente: "+state.risco+"\n";
+    relatorioTexto+="Estrutura (robustez conceitual): "+state.structScore+"/100\n";
+    relatorioTexto+="Fluência (ajustada): "+state.fluencyScore+"/100\n";
+    relatorioTexto+="Score Cognitivo Total: "+currentScore+"\n";
+    relatorioTexto+="Fluidez Média (Acertos): "+formatFluidez(mediaFluidez)+"\n";
+    relatorioTexto+="Total de Tentativas: "+state.total+"\n\n";
+    relatorioTexto+="Recomendação: "+recText+"\n\n";
+    relatorioTexto+="Revisões recomendadas (fraquezas atuais):\n";
+    if(topContent.length){
+      for(var i=0;i<topContent.length;i++) relatorioTexto+=" - "+topContent[i].k+" (erros: "+topContent[i].v+")\n";
+    } else relatorioTexto+=" - (ainda sem dados suficientes)\n";
+
+    relatorioTexto+="\nÚltimos 20 erros (mais recente primeiro):\n";
+    if(state.lastErrors && state.lastErrors.length){
+      for(i=0;i<state.lastErrors.length;i++){
+        var e=state.lastErrors[i];
+        relatorioTexto+=(i+1)+") ["+e.time+"] Estágio "+(e.stage+1)+" - "+e.stageName+"\n";
+        relatorioTexto+="   Tipo de erro: "+e.errorType+"\n";
+        relatorioTexto+="   Pergunta: "+e.question+"\n";
+        relatorioTexto+="   Marcou: "+e.chosen+" | Correta: "+e.correct+"\n";
+      }
+    } else relatorioTexto+="(Nenhum erro registrado.)\n";
+
+    var html='<h2>📄 Relatório</h2>';
+    html+=renderTopNav();
+
+    html+='<div class="panel">';
+    html+='<p><b>Aluno:</b> '+escapeHtml(data.alunoAtivo)+'</p>';
+    html+='<p><b>Nível (Estágio):</b> '+(state.stage+1)+'. '+escapeHtml(STAGES[state.stage])+'</p>';
+    html+='<p><b>Conceito:</b> '+escapeHtml(CONCEPTS[state.stage])+'</p>';
+    html+='<p><b>Domínio:</b> '+state.dominio+'%</p>';
+    html+='<p><b>Fluidez Média:</b> '+escapeHtml(formatFluidez(mediaFluidez))+'</p>';
+    html+='<p><b>Risco:</b> '+state.risco+'</p>';
+    html+='<p><b>Estrutura:</b> '+state.structScore+'/100</p>';
+    html+='<p><b>Fluência (ajustada):</b> '+state.fluencyScore+'/100</p>';
+    html+='<p><b>Score Cognitivo:</b> '+currentScore+'</p>';
+    html+='<p><b>Recomendação:</b> '+escapeHtml(recText)+'</p>';
+    html+='</div>';
+
+    html+='<div class="card"><b>Revisões recomendadas</b><br><span class="note">Clique para iniciar uma revisão focada:</span><br>';
+    if(topContent.length){
+      for(i=0;i<topContent.length;i++){
+        html+='<button class="btnStartReview" data-tag="'+escapeHtml(topContent[i].k)+'">▶ Revisar: '+escapeHtml(topContent[i].k)+'</button>';
+      }
+    } else {
+      html+='<p class="note" style="margin:10px 0 0 0">Ainda sem recomendações suficientes. Volte após mais tentativas.</p>';
+    }
+    html+='</div>';
+
+    html+='<label>Texto do Relatório (para copiar):</label>';
+    html+='<textarea id="repTxt" style="width:100%;height:220px"></textarea>';
+    html+='<div class="action-buttons"><button id="btnCopy">📋 Copiar</button><button id="btnBack2">⬅ Voltar</button></div>';
+    html+='<button class="exit-button" id="btnExit2">Mudar de Perfil</button>';
+
+    setHTML(html);
+    wireTopNav();
+
+    document.getElementById('repTxt').value = relatorioTexto;
+
+    var btns = app.querySelectorAll('.btnStartReview');
+    for(var j=0;j<btns.length;j++){
+      btns[j].addEventListener('click', function(){
+        var tag = this.getAttribute('data-tag') || '';
+        startReview(tag);
+      });
+    }
+
+    document.getElementById('btnBack2').addEventListener('click', function(){ goto('play'); next(); });
+    document.getElementById('btnExit2').addEventListener('click', login);
+
+    document.getElementById('btnCopy').addEventListener('click', function(){
+      var ta=document.getElementById('repTxt');
+      try{ ta.focus(); ta.select(); var ok=document.execCommand('copy'); alert(ok?'Copiado!':'Não foi possível copiar automaticamente.'); }
+      catch(e){ alert('Não foi possível copiar automaticamente.'); }
+    });
+  }
+
+  function renderView(){
+    if(view==='login') return login();
+    if(view==='howto') return renderHowTo();
+    if(view==='about') return renderAbout();
+    if(view==='reviewPick') return renderReviewPick();
+    if(view==='ranking') return renderRanking();
+    if(view==='report') return renderReport();
+    if(view==='play'){ next(); return; }
+    if(view==='reviewPlay'){ next(); return; }
+  }
+
+  document.addEventListener('keydown', function(e){
+    var tag = e.target && e.target.tagName ? e.target.tagName.toLowerCase() : '';
+    if(tag==='input' || tag==='textarea') return;
+    if(!(view==='play' || view==='reviewPlay')) return;
+    if(!q || !q.opts || !q.opts.length) return;
+
+    var idx=-1;
+    var code=e.code||'', key=(typeof e.key==='string')?e.key:'', kc=(typeof e.keyCode==='number')?e.keyCode:0;
+
+    if(code==='Digit1'||code==='Numpad1'||key==='1'||kc===49||kc===97) idx=0;
+    else if(code==='Digit2'||code==='Numpad2'||key==='2'||kc===50||kc===98) idx=1;
+    else if(code==='Digit3'||code==='Numpad3'||key==='3'||kc===51||kc===99) idx=2;
+    else if(code==='Digit4'||code==='Numpad4'||key==='4'||kc===52||kc===100) idx=3;
+
+    if(idx>=0 && idx<q.opts.length){ if(e.preventDefault) e.preventDefault(); answerIdx(idx); }
+  });
+
+  if('serviceWorker' in navigator){ navigator.serviceWorker.register('./service-worker.js').catch(function(){}); }
+
+  if(!data.alunoAtivo || !state) login();
+  else { view='play'; next(); }
+
+})();
+</script>
+</body>
+</html>
